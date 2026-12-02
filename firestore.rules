@@ -1,0 +1,101 @@
+rules_version = '2';
+// Who can read and change what. Paste this whole file into Firebase console > Firestore Database > Rules, then Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function text(v, n) { return v is string && v.size() <= n; }
+    function questPath(qid) { return /databases/$(database)/documents/quests/$(qid); }
+    function memberPath(qid, uid) { return /databases/$(database)/documents/quests/$(qid)/members/$(uid); }
+    function invitePath(qid, uid) { return /databases/$(database)/documents/invites/$(qid + '_' + uid); }
+    function ownsQuest(qid) { return signedIn() && get(questPath(qid)).data.owner == request.auth.uid; }
+    function acceptedIn(qid) {
+      return signedIn() && exists(memberPath(qid, request.auth.uid))
+        && get(memberPath(qid, request.auth.uid)).data.status == 'accepted';
+    }
+
+    // Public profile: name, city, about, blend. Everyone signed in can read it; only you can write yours.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['nick', 'city', 'about', 'blend', 'adult', 'at'])
+        && request.resource.data.adult == true
+        && text(request.resource.data.nick, 40) && request.resource.data.nick.size() > 0
+        && text(request.resource.data.city, 60)
+        && text(request.resource.data.about, 280)
+        && request.resource.data.blend is list && request.resource.data.blend.size() <= 4;
+      allow delete: if isMe(uid);
+
+      // Private settings: your contact and your block list. Only you.
+      match /private/{doc} {
+        allow read, write: if isMe(uid);
+      }
+    }
+
+    match /quests/{qid} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.keys().hasOnly(['owner', 'type', 'title', 'desc', 'mode', 'city', 'ownerRole', 'at'])
+        && request.resource.data.type is int && request.resource.data.type >= 0 && request.resource.data.type < 12
+        && text(request.resource.data.title, 80) && request.resource.data.title.size() > 0
+        && text(request.resource.data.desc, 400)
+        && request.resource.data.mode in ['online', 'inperson']
+        && text(request.resource.data.city, 60)
+        && text(request.resource.data.ownerRole, 20);
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+
+      // Who is in the party. Anyone signed in can see roles and names; nothing private is stored here.
+      match /members/{uid} {
+        allow read: if signedIn();
+        allow create: if isMe(uid)
+          && get(questPath(qid)).data.owner != uid
+          && request.resource.data.keys().hasOnly(['role', 'status', 'at'])
+          && text(request.resource.data.role, 20)
+          && (request.resource.data.status == 'requested'
+              || (request.resource.data.status == 'accepted'
+                  && exists(invitePath(qid, uid))
+                  && get(invitePath(qid, uid)).data.role == request.resource.data.role));
+        allow update: if ownsQuest(qid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedAt'])
+          && request.resource.data.status in ['accepted', 'declined'];
+        allow delete: if isMe(uid) || ownsQuest(qid);
+      }
+
+      // Contacts: visible only to the organizer and accepted party members.
+      match /contacts/{uid} {
+        allow read: if ownsQuest(qid) || acceptedIn(qid);
+        allow create, update: if isMe(uid) && (ownsQuest(qid) || acceptedIn(qid))
+          && request.resource.data.keys().hasOnly(['text']) && text(request.resource.data.text, 120);
+        allow delete: if isMe(uid) || ownsQuest(qid);
+      }
+    }
+
+    // Lets the app list every party member in one go.
+    match /{path=**}/members/{uid} {
+      allow read: if signedIn();
+    }
+
+    // Invites from an organizer to a person. Only those two can see it.
+    match /invites/{id} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || resource.data.by == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.by == request.auth.uid
+        && ownsQuest(request.resource.data.qid)
+        && id == request.resource.data.qid + '_' + request.resource.data.uid
+        && request.resource.data.keys().hasOnly(['qid', 'uid', 'by', 'role', 'at'])
+        && text(request.resource.data.role, 20);
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || resource.data.by == request.auth.uid);
+    }
+
+    // Reports can be sent by anyone signed in, and read only by you in the Firebase console.
+    match /reports/{id} {
+      allow create: if signedIn()
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.reason in ['Spam', 'Rude or harmful', 'Fake profile', 'Unsafe plan']
+        && request.resource.data.kind in ['quest', 'user'];
+    }
+  }
+}
