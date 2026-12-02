@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Archetype Quests</title>
 <meta name="description" content="Find your archetype blend, then find the people you need to complete a real-life quest.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1B1730">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Quests">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap">
 <style>
@@ -261,5 +268,10 @@ details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 <script type="module" src="app.js"></script>
+<script>
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+// On an iPhone home-screen app, Google sign-in opens outside the app, so point people to email sign-in there.
+if (window.navigator.standalone === true) { const g = document.getElementById("googleBtn"); const n = document.createElement("p"); n.className = "note"; n.textContent = "In the home-screen app, sign in with email. Google sign-in works in Safari."; g.hidden = true; g.after(n); }
+</script>
 </body>
 </html>
