@@ -181,7 +181,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <h2>Join the quests</h2>
       <p>Sign in to save your blend, post quests, and find the people you need. Your quiz answers carry over.</p>
       <button class="btn" type="button" id="googleBtn">Continue with Google</button>
-      <div class="divider">or with email</div>
+      <div class="divider" id="emailDivider">or with email</div>
       <form class="stack" id="emailForm">
         <div class="field"><label class="label" for="email">Email</label><input id="email" type="email" autocomplete="email" required></div>
         <div class="field"><label class="label" for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="6" required></div>
@@ -201,7 +201,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <div class="field"><label class="label" for="fCity">City</label><input id="fCity" maxlength="60" autocomplete="address-level2" placeholder="For in-person quests"></div>
       <div class="field"><label class="label" for="fAbout">About you</label><textarea id="fAbout" maxlength="280" placeholder="What kind of quest are you looking for?"></textarea></div>
       <div class="field"><label class="label" for="fContact">How your party can reach you (private)</label><input id="fContact" maxlength="120" autocomplete="off" placeholder="Phone, Instagram, email..."></div>
-      <label class="check" id="adultRow"><input type="checkbox" id="fAdult"><span>I am 18 or older, and I will be kind and meet new people in public places first.</span></label>
+      <label class="check" id="adultRow"><input type="checkbox" id="fAdult"><span>I am 18 or older and I agree to the <a href="privacy.html#rules">community rules</a>: be kind, no harassment or offensive content, and meet new people in public places first.</span></label>
       <div class="row"><button class="btn" type="submit" id="saveProfileBtn">Save profile</button><span class="note" id="profileStatus" role="status"></span></div>
       <p class="note" id="profileNeedsQuiz" hidden>Take the quiz above so people can see your blend.</p>
       <details id="dangerBox">
@@ -264,7 +264,7 @@ details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
     </div>
   </section>
 
-  <p class="note">A first version, built for testing with friends. The quiz is a draft, not tested psychology. See something wrong? Use Report on any quest or person.</p>
+  <p class="note">A first version, built for testing with friends. The quiz is a draft, not tested psychology. See something wrong? Use Report on any quest or person. <a href="privacy.html">Privacy and community rules</a></p>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 <script type="module" src="app.js"></script>

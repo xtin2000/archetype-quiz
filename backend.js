@@ -4,6 +4,9 @@ import { firebaseConfig } from "./firebase-config.js";
 const V = "10.12.2";
 const configured = !!(firebaseConfig && firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE"));
 
+// True inside the iPhone app, false in a normal browser.
+export const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
 let auth, db, F = {}, A = {};
 
 export async function init() {
@@ -15,7 +18,8 @@ export async function init() {
   ]);
   const app = appMod.initializeApp(firebaseConfig);
   A = authMod; F = fsMod;
-  auth = A.getAuth(app);
+  // Inside the iPhone app, sign-in has to be set up without the browser pop-up helpers.
+  auth = isNative ? A.initializeAuth(app, { persistence: A.indexedDBLocalPersistence }) : A.getAuth(app);
   db = F.getFirestore(app);
   return { configured: true };
 }
@@ -72,6 +76,32 @@ export const invite = (qid, uid, by, role) => F.setDoc(F.doc(db, "invites", qid 
 export const removeInvite = (qid, uid) => F.deleteDoc(F.doc(db, "invites", qid + "_" + uid));
 export const watchInvitesTo = (uid, cb, err) => watch(F.query(F.collection(db, "invites"), F.where("uid", "==", uid)), s => cb(list(s)), err);
 export const watchInvitesBy = (uid, cb, err) => watch(F.query(F.collection(db, "invites"), F.where("by", "==", uid)), s => cb(list(s)), err);
+
+/* ---------- push notifications (iPhone app only) ---------- */
+let pushToken = null;
+const pushPlugin = () => (isNative && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications) || null;
+export async function enablePush(uid, onTap) {
+  const P = pushPlugin();
+  if (!P) return "unsupported";
+  let perm = await P.checkPermissions();
+  if (perm.receive === "prompt" || perm.receive === "prompt-with-rationale") perm = await P.requestPermissions();
+  if (perm.receive !== "granted") return "denied";
+  await P.removeAllListeners();
+  await P.addListener("registration", t => {
+    pushToken = t.value;
+    F.setDoc(F.doc(db, "users", uid, "private", "push"), { tokens: F.arrayUnion(t.value), at: Date.now() }, { merge: true }).catch(e => console.error(e));
+  });
+  await P.addListener("registrationError", e => console.error(e));
+  await P.addListener("pushNotificationActionPerformed", a => { if (onTap) onTap((a && a.notification && a.notification.data) || {}); });
+  await P.register();
+  return "granted";
+}
+export async function disablePush(uid) {
+  if (!pushToken) return;
+  try { await F.updateDoc(F.doc(db, "users", uid, "private", "push"), { tokens: F.arrayRemove(pushToken) }); } catch (e) { console.error(e); }
+  pushToken = null;
+}
+export const deletePush = uid => F.deleteDoc(F.doc(db, "users", uid, "private", "push"));
 
 /* ---------- reports ---------- */
 export const report = data => F.addDoc(F.collection(db, "reports"), data);
