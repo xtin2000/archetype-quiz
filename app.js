@@ -23,7 +23,7 @@ function friendly(e) {
   if (c === "auth/weak-password") return "Use a password with at least 6 characters.";
   if (c === "auth/invalid-email") return "That email address does not look right.";
   if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return "Sign-in was closed before it finished.";
-  if (c === "auth/unauthorized-domain") return "This website is not on the Firebase sign-in list yet. See setup step 4.";
+  if (c === "auth/unauthorized-domain") return "Google sign-in is not available here. Use email instead.";
   return "Something went wrong. Try again.";
 }
 async function run(p, ok) { try { await p; if (ok) toast(ok); return true; } catch (e) { console.error(e); toast(friendly(e)); return false; } }
@@ -413,8 +413,13 @@ async function onUser(u) {
     } catch (e) { console.error(e); toast(friendly(e)); }
     fillProfileForm();
     startWatching();
+    if (me) startPush();
   }
   renderAll();
+}
+function startPush() {
+  if (!B.isNative || !user) return;
+  B.enablePush(user.uid, () => showTab("quests")).catch(e => console.error(e));
 }
 
 async function saveProfile(e) {
@@ -435,7 +440,7 @@ async function saveProfile(e) {
     Object.keys(contactSubs).forEach(qid => { if (contact) B.setContact(qid, user.uid, contact).catch(() => {}); else B.removeContact(qid, user.uid).catch(() => {}); });
     syncContacts();
     renderAll();
-    if (wasNew) toast("Welcome! Have a look at the Quests tab.");
+    if (wasNew) { toast("Welcome! Have a look at the Quests tab."); startPush(); }
   } catch (err) { console.error(err); st.className = "note warn"; st.textContent = friendly(err); }
 }
 
@@ -448,6 +453,7 @@ async function deleteEverything() {
     for (const m of members.filter(m => m.uid === user.uid)) { await B.removeContact(m.questId, user.uid).catch(() => {}); await B.removeMember(m.questId, user.uid).catch(() => {}); }
     for (const iv of invitesTo) await B.removeInvite(iv.qid, user.uid).catch(() => {});
     await B.deletePrivate(user.uid).catch(() => {});
+    await B.deletePush(user.uid).catch(() => {});
     await B.deleteProfile(user.uid);
     try { await B.deleteAccount(); } catch (e) { await B.signOut(); }
     toast("Your profile was deleted.");
@@ -482,7 +488,7 @@ $("backBtn").addEventListener("click", () => { if (S.i > 0) { S.i--; saveLocal()
 $("retakeBtn").addEventListener("click", () => { S = fresh(); saveLocal(); quizOpen = true; renderYou(); window.scrollTo(0, 0); });
 $("profileForm").addEventListener("submit", saveProfile);
 $("deleteBtn").addEventListener("click", deleteEverything);
-$("signOutBtn").addEventListener("click", () => run(B.signOut(), "Signed out."));
+$("signOutBtn").addEventListener("click", () => run((async () => { if (user) await B.disablePush(user.uid); await B.signOut(); })(), "Signed out."));
 
 const authStatus = m => { $("authStatus").textContent = m; };
 const creds = () => [$("email").value.trim(), $("password").value];
@@ -520,6 +526,8 @@ $("questForm").addEventListener("submit", async e => {
 });
 
 ORDER.forEach(k => $("allChips").append(chip(k)));
+// The iPhone app signs in with email only.
+if (B.isNative) { $("googleBtn").hidden = true; $("emailDivider").hidden = true; }
 showTab((location.hash || "").slice(1));
 
 (async () => {

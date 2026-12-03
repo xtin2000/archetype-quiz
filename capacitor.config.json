@@ -1,0 +1,13 @@
+{
+  "appId": "com.xtin2000.archetypequests",
+  "appName": "Archetype Quests",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}
